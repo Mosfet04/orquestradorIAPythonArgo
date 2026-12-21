@@ -87,3 +87,6 @@ codacy.yaml
 .codacy/cli.sh
 # Estado local do /dev-cycle
 .claude/dev-cycle/
+
+# Deploy no Azure: última imagem publicada (local)
+deploy/azure/.last-image

@@ -23,6 +23,7 @@
 
 - [Visão Geral](#-visão-geral)
 - [Início Rápido](#-início-rápido)
+- [Exemplos de deploy](#️-exemplos-de-deploy)
 - [Arquitetura](#-arquitetura)
 - [Funcionalidades](#-funcionalidades)
 - [Configuração](#-configuração)
@@ -294,6 +295,14 @@ Após iniciar, acesse (com chaves configuradas, todas exceto `/livez` pedem `Aut
 
 ---
 
+
+## ☁️ Exemplos de deploy
+
+O orquestrador é agnóstico a cloud e provedores (base em `Dockerfile` e `docker-compose.yml`). A pasta `deploy/` reúne receitas opcionais de referência:
+
+- **Azure Container Apps (custo zero)** — [deploy/azure/](deploy/azure/README.md): ambiente Consumption dentro da cota grátis (0 a 1 réplica, sem Log Analytics), imagem pública no GHCR, MongoDB Atlas M0 e Gemini no plano grátis, com uma trava que apaga o app no primeiro centavo cobrado (budget + Action Group + runbook). O guia cobre os limites do "custo zero" (só a Azure for Students tem teto real) e o passo a passo completo.
+
+---
 
 ## 📊 Observabilidade (Grafana LGTM)
 

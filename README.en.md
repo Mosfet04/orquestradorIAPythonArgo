@@ -23,6 +23,7 @@
 
 - [Overview](#-overview)
 - [Quick Start](#-quick-start)
+- [Deployment examples](#️-deployment-examples)
 - [Architecture](#-architecture)
 - [Features](#-features)
 - [Configuration](#-configuration)
@@ -294,6 +295,14 @@ After starting, access (with keys configured, everything except `/livez` needs `
 
 ---
 
+
+## ☁️ Deployment examples
+
+The orchestrator is cloud- and provider-agnostic (based on `Dockerfile` and `docker-compose.yml`). The `deploy/` directory holds optional reference recipes:
+
+- **Azure Container Apps (zero cost)** — [deploy/azure/](deploy/azure/README.md) (guide in Portuguese): Consumption environment within the free grant (0 to 1 replica, no Log Analytics), public GHCR image, MongoDB Atlas M0, and Gemini free tier, plus a guard that deletes the app on the first billed cent (budget + Action Group + runbook). The guide covers the limits of "zero cost" (only Azure for Students has a real spending cap) and the full walkthrough.
+
+---
 
 ## 📊 Observability (Grafana LGTM)
 
