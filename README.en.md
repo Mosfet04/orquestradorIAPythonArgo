@@ -23,7 +23,7 @@
 
 - [Overview](#-overview)
 - [Quick Start](#-quick-start)
-- [Deployment examples](#️-deployment-examples)
+- [Deployment examples](#-deployment-examples)
 - [Architecture](#-architecture)
 - [Features](#-features)
 - [Configuration](#-configuration)
@@ -296,7 +296,7 @@ After starting, access (with keys configured, everything except `/livez` needs `
 ---
 
 
-## ☁️ Deployment examples
+## 🚢 Deployment examples
 
 The orchestrator is cloud- and provider-agnostic (based on `Dockerfile` and `docker-compose.yml`). The `deploy/` directory holds optional reference recipes:
 

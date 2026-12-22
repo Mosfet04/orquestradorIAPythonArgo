@@ -23,7 +23,7 @@
 
 - [Visão Geral](#-visão-geral)
 - [Início Rápido](#-início-rápido)
-- [Exemplos de deploy](#️-exemplos-de-deploy)
+- [Exemplos de deploy](#-exemplos-de-deploy)
 - [Arquitetura](#-arquitetura)
 - [Funcionalidades](#-funcionalidades)
 - [Configuração](#-configuração)
@@ -296,7 +296,7 @@ Após iniciar, acesse (com chaves configuradas, todas exceto `/livez` pedem `Aut
 ---
 
 
-## ☁️ Exemplos de deploy
+## 🚢 Exemplos de deploy
 
 O orquestrador é agnóstico a cloud e provedores (base em `Dockerfile` e `docker-compose.yml`). A pasta `deploy/` reúne receitas opcionais de referência:
 
