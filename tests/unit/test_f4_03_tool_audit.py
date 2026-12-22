@@ -22,6 +22,7 @@ from src.infrastructure.runtime.agno.http_tool_factory import HttpToolFactory
 from src.infrastructure.runtime.agno.mcp_tool_factory import McpToolFactory
 from src.infrastructure.runtime.agno.tool_audit import AUDIT_MESSAGE, audited_entrypoint
 from src.infrastructure.security.ssrf import BlockedDestinationError
+from src.infrastructure.tools.call_outcome import ToolCallOutcome
 from tests.fakes.logger import LoggedRecord, RecordingLogger
 from tests.fakes.mcp_server import FAKE_MCP_URL, FakeMcpServer, mcp_tool
 
@@ -369,3 +370,30 @@ async def test_servidor_mcp_que_nao_responde_e_erro_e_nao_recusa():
         await sessions.aclose()
 
     assert (outcome.result, outcome.reason) == ("error", "server_unavailable")
+
+
+@pytest.mark.parametrize("failure", [None, KeyError("x"), asyncio.CancelledError()])
+async def test_cada_chamada_alimenta_a_metrica_com_o_resultado_da_auditoria(monkeypatch, failure):
+    recorded: list[tuple[str, str, str]] = []
+    monkeypatch.setattr(
+        "src.infrastructure.telemetry.metrics.TelemetryMetrics.record_tool_call",
+        staticmethod(lambda tool_id, source, result, duration_s: recorded.append((tool_id, source, result))),
+    )
+
+    async def call(kwargs: dict[str, Any]) -> ToolCallOutcome:
+        if failure is not None:
+            raise failure
+        return ToolCallOutcome.refused("não", "schema_mismatch")
+
+    logger = RecordingLogger()
+    entrypoint = audited_entrypoint(
+        call, logger=logger, source="mcp", tool_id="t", function_name="t", declared_arguments=[]
+    )
+    if failure is None:
+        await entrypoint()
+    else:
+        with pytest.raises(type(failure)):
+            await entrypoint()
+
+    [event] = _audit(logger)
+    assert recorded == [("t", "mcp", event.context["result"])]

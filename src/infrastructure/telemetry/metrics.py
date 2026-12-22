@@ -7,12 +7,15 @@ automaticamente via OTLP push para Grafana Mimir.
 from __future__ import annotations
 
 import time
+from collections.abc import Generator
 from contextlib import contextmanager
-from typing import Generator
 
 from opentelemetry import metrics
 
 _meter = metrics.get_meter("orquestrador-ia", version="2.0.0")
+
+# As faixas padrão do OTel (0, 5, 10, 25...) são para milissegundos: em segundos, quase tudo cairia na primeira.
+_DURATION_BUCKETS_S = (0.1, 0.25, 0.5, 1, 2, 3, 4, 5, 7.5, 10, 15, 20, 30, 60, 120)
 
 # ── Métricas de negócio ─────────────────────────────────────────────
 
@@ -26,6 +29,7 @@ agent_response_duration = _meter.create_histogram(
     name="agent_response_duration_seconds",
     description="Duração das respostas dos agentes em segundos",
     unit="s",
+    explicit_bucket_boundaries_advisory=_DURATION_BUCKETS_S,
 )
 
 # Fonte única: MetricsMiddleware (run de agente que falhou: exceção, status >= 400,
@@ -81,23 +85,26 @@ cache_misses_total = _meter.create_counter(
     unit="1",
 )
 
-# ── Métricas de tools HTTP ──────────────────────────────────────────
+# ── Métricas de tools (HTTP e MCP) ──────────────────────────────────
 
 tool_calls_total = _meter.create_counter(
     name="tool_calls_total",
-    description="Total de chamadas a tools HTTP externas",
+    description="Total de chamadas a tools, por fonte e resultado",
     unit="1",
 )
 
 tool_call_duration = _meter.create_histogram(
     name="tool_call_duration_seconds",
-    description="Duração das chamadas a tools HTTP em segundos",
+    description="Duração das chamadas a tools em segundos",
     unit="s",
+    explicit_bucket_boundaries_advisory=_DURATION_BUCKETS_S,
 )
 
-tool_call_errors_total = _meter.create_counter(
-    name="tool_call_errors_total",
-    description="Total de erros em chamadas a tools HTTP",
+# ── Métricas de modelo ──────────────────────────────────────────────
+
+llm_tokens_total = _meter.create_counter(
+    name="llm_tokens_total",
+    description="Total de tokens consumidos nos modelos, por direção (input/output)",
     unit="1",
 )
 
@@ -170,14 +177,16 @@ class TelemetryMetrics:
         cache_misses_total.add(1, {"cache": cache_name})
 
     @staticmethod
-    def record_tool_call(
-        tool_id: str, duration_s: float, status: str = "success"
-    ) -> None:
-        """Registra uma chamada a tool HTTP."""
-        tool_calls_total.add(1, {"tool_id": tool_id, "status": status})
-        tool_call_duration.record(duration_s, {"tool_id": tool_id})
-        if status == "error":
-            tool_call_errors_total.add(1, {"tool_id": tool_id})
+    def record_tool_call(tool_id: str, source: str, result: str, duration_s: float) -> None:
+        """Registra uma chamada a tool (``source`` e ``result`` do log de auditoria)."""
+        attributes = {"tool_id": tool_id, "source": source}
+        tool_calls_total.add(1, {**attributes, "result": result})
+        tool_call_duration.record(duration_s, attributes)
+
+    @staticmethod
+    def record_llm_tokens(model: str, direction: str, count: int) -> None:
+        """Soma tokens de entrada (``input``) ou de saída (``output``) de uma chamada ao modelo."""
+        llm_tokens_total.add(count, {"model": model, "direction": direction})
 
     @staticmethod
     def record_startup_duration(duration_s: float) -> None:

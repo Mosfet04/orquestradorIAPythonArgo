@@ -122,7 +122,7 @@ class TestTelemetryMetrics:
             "cache_misses_total",
             "tool_calls_total",
             "tool_call_duration",
-            "tool_call_errors_total",
+            "llm_tokens_total",
             "startup_duration",
         ]
         for n in names:
@@ -149,11 +149,15 @@ class TestTelemetryMetrics:
     def test_record_cache_miss_no_error(self):
         TelemetryMetrics.record_cache_miss("agents")
 
-    def test_record_tool_call_no_error(self):
-        TelemetryMetrics.record_tool_call("tool-1", 0.5, "success")
+    def test_record_tool_call_conta_por_fonte_e_resultado(self):
+        from src.infrastructure.telemetry import metrics as _metrics
 
-    def test_record_tool_call_error_status(self):
-        TelemetryMetrics.record_tool_call("tool-1", 0.5, "error")
+        TelemetryMetrics.record_tool_call("tool-1", "mcp", "refused", 0.5)
+
+        _metrics.tool_calls_total.add.assert_called_once_with(
+            1, {"tool_id": "tool-1", "source": "mcp", "result": "refused"}
+        )
+        _metrics.tool_call_duration.record.assert_called_once_with(0.5, {"tool_id": "tool-1", "source": "mcp"})
 
     def test_record_startup_duration_no_error(self):
         TelemetryMetrics.record_startup_duration(2.5)

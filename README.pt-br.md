@@ -320,6 +320,12 @@ Métricas de run (`MetricsMiddleware`, só `POST /agents/{id}/runs` e `POST /tea
 - `agent_errors_total{agent_id}` / `team_errors_total{team_id}`: run com falha. O Agno captura a exceção do run e o AgentOS responde 200, então o middleware também lê a resposta: evento SSE `RunError` (agente) ou `TeamRunError` (team; `RunError` de membro dentro do stream do team não conta), ou JSON (`stream=false`) com `status == "ERROR"` no topo. Exceção que escapa da rota e status >= 400 também contam. Cancelamento pelo cliente não é erro.
 - `agent_requests_total{agent_id}` / `team_requests_total{team_id}`: requests de run, com `status="error"` quando o run falhou (senão `"success"`); resposta 4xx (ex.: id inexistente ou form inválido) é registrada como `unknown`.
 - `agents_active{agent_id}`: runs de agente em andamento; sempre liberado ao fim do request, inclusive com exceção ou cancelamento.
+- `tool_calls_total{tool_id, source, result}` e `tool_call_duration_seconds{tool_id, source}`: chamadas de tool; `source` é `http` ou `mcp` e `result` é `ok`, `error`, `refused` ou `cancelled` (os do log de auditoria).
+- `llm_tokens_total{model, direction}`: tokens de entrada (`input`) e saída (`output`) por modelo. No Gemini, os tokens de raciocínio não entram em `output`.
+
+**Privacidade**: os spans saem só com os atributos de `EXPORTED_ATTRIBUTES` (`src/infrastructure/telemetry/spans.py`). Pergunta, resposta, prompt, argumentos e retorno de tool, `user_id`, `session_id` e texto de exceção nunca são exportados.
+
+**Backend por HTTP (ex.: Grafana Cloud)**: `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`, `OTEL_EXPORTER_OTLP_ENDPOINT` com a URL base e `OTEL_EXPORTER_OTLP_HEADERS` com a autenticação (segredo). `OTEL_LOGS_EXPORTER=none` desliga só os logs. Exemplo no `.env.example`.
 
 Falha ao carregar agentes/teams do config store fica no log, não nessas métricas.
 
