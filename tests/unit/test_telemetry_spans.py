@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from types import SimpleNamespace
 from typing import Any
 
@@ -18,6 +18,7 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
+from src.infrastructure.runtime.agno.gemini_model import StreamErrorGemini
 from src.infrastructure.telemetry import metrics as metrics_module
 from src.infrastructure.telemetry.spans import EXPORTED_ATTRIBUTES, ContentFreeSpanExporter, TokenUsageProcessor
 
@@ -100,6 +101,37 @@ async def test_run_real_do_agno_exporta_spans_sem_conteudo_e_conta_tokens(monkey
     assert [mark for mark in CONTENT if mark in dump] == []
     calls = 1 if fails else 2
     assert _tokens(token_reader) == {("gemini-teste", "input"): 11 * calls, ("gemini-teste", "output"): 7 * calls}
+
+
+async def test_stream_do_gemini_do_registry_gera_um_span_llm_e_conta_tokens_uma_vez(monkeypatch, tracing, token_reader):
+    """A subclasse chama o ``ainvoke_stream`` instrumentado do agno: a chamada não pode contar em dobro."""
+
+    async def chunks() -> AsyncIterator[genai.GenerateContentResponse]:
+        content = genai.Content(role="model", parts=[genai.Part(text=ANSWER)])
+        yield genai.GenerateContentResponse(
+            candidates=[genai.Candidate(content=content, finish_reason="STOP")],
+            usage_metadata=genai.GenerateContentResponseUsageMetadata(prompt_token_count=11, candidates_token_count=7),
+        )
+
+    async def generate_content_stream(**_: Any) -> AsyncIterator[genai.GenerateContentResponse]:
+        return chunks()
+
+    provider, exported = tracing
+    instrumentor = AgnoInstrumentor()
+    instrumentor.instrument(tracer_provider=provider)
+    try:
+        model = StreamErrorGemini(id="gemini-teste", api_key="x")
+        api = SimpleNamespace(generate_content_stream=generate_content_stream)
+        monkeypatch.setattr(model, "get_client", lambda: SimpleNamespace(aio=SimpleNamespace(models=api)))
+        agent = Agent(id="copiloto", model=model, telemetry=False)
+        events = [event async for event in agent.arun(QUESTION, stream=True)]
+    finally:
+        instrumentor.uninstrument()
+
+    assert "".join(event.content or "" for event in events) == ANSWER
+    kinds = [span.attributes["openinference.span.kind"] for span in exported.get_finished_spans()]
+    assert sorted(kinds) == ["AGENT", "LLM"]
+    assert _tokens(token_reader) == {("gemini-teste", "input"): 11, ("gemini-teste", "output"): 7}
 
 
 def test_exporter_preserva_identidade_do_span_e_so_atributos_permitidos(tracing):
