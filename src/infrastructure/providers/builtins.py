@@ -113,7 +113,8 @@ GEMINI = ProviderSpec(
     sdk_package="google-genai",
     aliases=("google",),
     chat=ClassSpec(
-        class_path="agno.models.google.gemini.Gemini",
+        # Subclasse que preserva o erro da API no meio do stream (o agno o troca pelo repr do SDK).
+        class_path="src.infrastructure.runtime.agno.gemini_model.StreamErrorGemini",
         params=_same(
             "temperature", "top_p", "top_k", "max_output_tokens", "seed", "presence_penalty", "frequency_penalty"
         ),

@@ -30,7 +30,8 @@ MODEL_MATRIX: dict[str, tuple[str, str | None, str | None]] = {
     "ollama": ("agno.models.ollama.chat.Ollama", None, None),  # dependência obrigatória
     "openai": ("agno.models.openai.chat.OpenAIChat", "openai", "openai"),
     "anthropic": ("agno.models.anthropic.claude.Claude", "anthropic", "anthropic"),
-    "gemini": ("agno.models.google.gemini.Gemini", "google.genai", "google-genai"),
+    # Subclasse do agno que preserva o erro da API no meio do stream.
+    "gemini": ("src.infrastructure.runtime.agno.gemini_model.StreamErrorGemini", "google.genai", "google-genai"),
     "groq": ("agno.models.groq.groq.Groq", "groq", "groq"),
     "azure": ("agno.models.azure.openai_chat.AzureOpenAI", "openai", "openai"),
     "openai_compatible": ("agno.models.openai.like.OpenAILike", "openai", "openai"),
@@ -54,6 +55,7 @@ EMBEDDER_ALIASES = {"google": "gemini", "azureopenai": "azure"}
 # Classe que herda de outra do agno: a mãe (já em cache) também sai, senão o SDK nem é importado.
 PARENT_MODULES = {
     "agno.models.openai.like": "agno.models.openai.chat",
+    "src.infrastructure.runtime.agno.gemini_model": "agno.models.google",
     "agno.knowledge.embedder.openai_like": "agno.knowledge.embedder.openai",
 }
 
