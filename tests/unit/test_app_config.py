@@ -432,3 +432,29 @@ def test_intervalo_do_poll_invalido_nao_inicia_e_nao_ecoa_o_valor(raw: str):
         AppConfig.load()
 
     assert str(caught.value) == "CONFIG_REVISION_POLL_SECONDS deve ser um número de segundos maior que zero"
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"), [(None, "grpc"), ("", "grpc"), ("grpc", "grpc"), (" HTTP/protobuf ", "http/protobuf")]
+)
+def test_otlp_protocol(monkeypatch: pytest.MonkeyPatch, raw: str | None, expected: str):
+    if raw is None:
+        monkeypatch.delenv("OTEL_EXPORTER_OTLP_PROTOCOL", raising=False)
+    else:
+        monkeypatch.setenv("OTEL_EXPORTER_OTLP_PROTOCOL", raw)
+
+    assert AppConfig.load().otel_exporter_protocol == expected
+
+
+def test_otlp_protocol_desconhecido_impede_o_startup(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("OTEL_EXPORTER_OTLP_PROTOCOL", "http/json")
+
+    with pytest.raises(ValueError, match="OTEL_EXPORTER_OTLP_PROTOCOL inválido"):
+        AppConfig.load()
+
+
+@pytest.mark.parametrize(("raw", "enabled"), [("otlp", True), ("none", False), ("None", False)])
+def test_otel_logs_exporter(monkeypatch: pytest.MonkeyPatch, raw: str, enabled: bool):
+    monkeypatch.setenv("OTEL_LOGS_EXPORTER", raw)
+
+    assert AppConfig.load().otel_logs_enabled is enabled

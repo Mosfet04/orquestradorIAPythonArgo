@@ -22,7 +22,14 @@ def test__build_resource_fields():
 
 
 @pytest.mark.usefixtures("reset_otel_providers")
-def test__setup_tracing_and_metrics(monkeypatch):
+@pytest.mark.parametrize(
+    ("protocol", "prefix", "traces", "metrics_options"),
+    [
+        ("grpc", "Grpc", *[{"endpoint": "http://x/otlp/", "insecure": True}] * 2),
+        ("http/protobuf", "Http", {"endpoint": "http://x/otlp/v1/traces"}, {"endpoint": "http://x/otlp/v1/metrics"}),
+    ],
+)
+def test__setup_tracing_and_metrics(monkeypatch, protocol, prefix, traces, metrics_options):
     """Providers viram globais e exportam pelo exporter/reader configurados (em memória, sem rede)."""
     span_exporter = InMemorySpanExporter()
     metric_reader = InMemoryMetricReader()
@@ -40,22 +47,21 @@ def test__setup_tracing_and_metrics(monkeypatch):
         created["reader"] = kwargs
         return metric_reader
 
-    monkeypatch.setattr(otel_setup, "OTLPSpanExporter", fake_span_exporter)
-    monkeypatch.setattr(otel_setup, "OTLPMetricExporter", fake_metric_exporter)
+    monkeypatch.setattr(otel_setup, f"{prefix}SpanExporter", fake_span_exporter)
+    monkeypatch.setattr(otel_setup, f"{prefix}MetricExporter", fake_metric_exporter)
     monkeypatch.setattr(otel_setup, "PeriodicExportingMetricReader", fake_periodic_reader)
 
-    class Cfg:
-        otel_service_name = "svc-teste"
+    config = DummyConfig(enabled=True, protocol=protocol, endpoint="http://x/otlp/")
+    config.otel_service_name = "svc-teste"
+    resource = otel_setup._build_resource(config)
 
-    resource = otel_setup._build_resource(Cfg())
-
-    tp = otel_setup._setup_tracing(resource, "http://x")
-    mp = otel_setup._setup_metrics(resource, "http://x")
+    tp = otel_setup._setup_tracing(resource, config)
+    mp = otel_setup._setup_metrics(resource, config)
 
     assert trace.get_tracer_provider() is tp
     assert metrics.get_meter_provider() is mp
-    assert created["span_exporter"] == {"endpoint": "http://x", "insecure": True}
-    assert created["metric_exporter"] == {"endpoint": "http://x", "insecure": True}
+    assert created["span_exporter"] == traces
+    assert created["metric_exporter"] == metrics_options
     assert created["reader"] == {"export_interval_millis": 30_000}
 
     with trace.get_tracer("teste").start_as_current_span("operacao"):
@@ -97,16 +103,54 @@ def test__setup_log_export_handles_exception(monkeypatch, caplog):
         sys.modules, "opentelemetry.sdk._logs", types.ModuleType("fail")
     )
     caplog.set_level(logging.WARNING)
-    otel_setup._setup_log_export(object(), "http://x")
+    otel_setup._setup_log_export(object(), DummyConfig())
     msgs = [r.message for r in caplog.records]
     assert any("Falha ao configurar log export OTLP" in m for m in msgs)
 
 
 class DummyConfig:
-    def __init__(self, enabled: bool = False):
+    def __init__(
+        self,
+        enabled: bool = False,
+        protocol: str = "grpc",
+        endpoint: str = "http://localhost:4317",
+        logs: bool = True,
+    ):
         self.otel_enabled = enabled
-        self.otel_exporter_endpoint = "http://localhost:4317"
+        self.otel_exporter_endpoint = endpoint
+        self.otel_exporter_protocol = protocol
+        self.otel_logs_enabled = logs
         self.otel_service_name = "orquestrador-ia"
+
+
+@pytest.mark.parametrize("logs", [True, False])
+def test_setup_telemetry_so_exporta_logs_quando_ligado(monkeypatch, logs):
+    calls = []
+    monkeypatch.setattr(otel_setup, "_tracer_provider", None)
+    monkeypatch.setattr(otel_setup, "_meter_provider", None)
+    for name in ("_setup_tracing", "_setup_metrics", "_setup_log_export", "_instrument_frameworks"):
+        monkeypatch.setattr(otel_setup, name, lambda *_, name=name: calls.append(name))
+    monkeypatch.setattr(otel_setup, "_check_otlp_connectivity", lambda _: True)
+
+    otel_setup.setup_telemetry(DummyConfig(enabled=True, logs=logs))
+
+    assert ("_setup_log_export" in calls) is logs
+
+
+@pytest.mark.parametrize(
+    ("endpoint", "port"), [("https://otlp.example/otlp", 443), ("http://coletor", 4317), ("http://coletor:4318", 4318)]
+)
+def test_conectividade_usa_a_porta_do_esquema(monkeypatch, endpoint, port):
+    addresses = []
+
+    def refuse(address, timeout):
+        addresses.append(address)
+        raise OSError
+
+    monkeypatch.setattr(otel_setup.socket, "create_connection", refuse)
+
+    assert otel_setup._check_otlp_connectivity(endpoint) is False
+    assert addresses[0][1] == port
 
 
 def test_setup_telemetry_disabled_does_not_raise():

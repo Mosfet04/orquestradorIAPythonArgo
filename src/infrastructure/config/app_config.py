@@ -29,6 +29,8 @@ DEFAULT_CORS_ALLOWED_ORIGINS = (
 API_KEY_MIN_LENGTH = 32
 API_KEY_HINT = 'python -c "import secrets; print(secrets.token_urlsafe(32))"'
 
+OTLP_PROTOCOLS = ("grpc", "http/protobuf")
+
 # Consulta à revisão da config (FA-05): uma réplica serve a escrita de outra em até um ciclo.
 DEFAULT_CONFIG_REVISION_POLL_SECONDS = 2.0
 
@@ -68,6 +70,8 @@ class AppConfig:
     # ── OpenTelemetry / Observabilidade ──────────────────────────────
     otel_enabled: bool = True
     otel_exporter_endpoint: str = "http://localhost:4317"
+    otel_exporter_protocol: str = "grpc"
+    otel_logs_enabled: bool = True
     otel_service_name: str = "orquestrador-ia"
 
     # ── Borda HTTP ───────────────────────────────────────────────────
@@ -131,6 +135,8 @@ class AppConfig:
             otel_exporter_endpoint=os.getenv(
                 "OTEL_EXPORTER_OTLP_ENDPOINT", "http://localhost:4317"
             ),
+            otel_exporter_protocol=_otlp_protocol(),
+            otel_logs_enabled=os.getenv("OTEL_LOGS_EXPORTER", "otlp").strip().lower() != "none",
             otel_service_name=os.getenv("OTEL_SERVICE_NAME", "orquestrador-ia"),
             environment=environment,
             enable_docs=_optional_bool(
@@ -175,6 +181,14 @@ class AppConfig:
             )
         if run is not None and run == admin:
             raise ValueError("API_KEY_RUN e API_KEY_ADMIN precisam ser diferentes")
+
+
+def _otlp_protocol() -> str:
+    """``OTEL_EXPORTER_OTLP_PROTOCOL``: ``grpc`` (padrão) ou ``http/protobuf``."""
+    value = (os.getenv("OTEL_EXPORTER_OTLP_PROTOCOL") or "").strip().lower() or "grpc"
+    if value not in OTLP_PROTOCOLS:
+        raise ValueError(f"OTEL_EXPORTER_OTLP_PROTOCOL inválido. Use um de: {', '.join(OTLP_PROTOCOLS)}")
+    return value
 
 
 def _environment() -> str:

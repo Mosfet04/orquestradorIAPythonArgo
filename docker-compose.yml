@@ -33,6 +33,9 @@ services:
       # Repasse puro (sem valor): vem do .env/shell se definida; se não, fica ausente no
       # container e vale o default do código (ENVIRONMENT: o production do Dockerfile).
       # APP_HOST/APP_PORT ficam com o Dockerfile.
+      OTEL_EXPORTER_OTLP_PROTOCOL:
+      OTEL_EXPORTER_OTLP_HEADERS:
+      OTEL_LOGS_EXPORTER:
       ENVIRONMENT:
       ENABLE_DOCS:
       CORS_ALLOWED_ORIGINS:

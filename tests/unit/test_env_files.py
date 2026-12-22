@@ -3,7 +3,8 @@
 O `.env.example` documenta exatamente as variáveis que o projeto lê: as lidas pelo
 código (``os.getenv``/``os.environ``), as do padrão ``<PROVIDER>_API_KEY`` das
 factories de modelo, as interpoladas pelo ``docker-compose.yml`` e a dos testes ``live``
-(``MONGO_LIVE_URL``, lida só por ``tests/fakes/live_mongo.py``, comentada e sem valor). O
+(``MONGO_LIVE_URL``, lida só por ``tests/fakes/live_mongo.py``, comentada e sem valor), além
+da que só o SDK do OTel lê (``OTEL_EXPORTER_OTLP_HEADERS``). O
 ``.env.development`` é versionado, então só pode ter placeholders.
 
 As mensagens de falha citam só NOMES de chaves, nunca valores.
@@ -28,6 +29,9 @@ CODE_FILES = [ROOT / "app.py", *sorted((ROOT / "src").rglob("*.py"))]
 # Providers cujas factories leem os.getenv(f"{provider.upper()}_API_KEY").
 PROVIDERS = {"OPENAI", "ANTHROPIC", "GEMINI", "GROQ", "AZURE", "OLLAMA"}
 PROVIDER_API_KEYS = {f"{p}_API_KEY" for p in PROVIDERS}
+
+# Lida pelo próprio SDK do OpenTelemetry: o app nunca toca na credencial do backend.
+SDK_VARS = {"OTEL_EXPORTER_OTLP_HEADERS"}
 
 ENV_LINE = re.compile(r"^\s*(?P<comment>#\s*)?(?P<key>[A-Z][A-Z0-9_]*)=(?P<value>.*)$")
 COMPOSE_VAR = re.compile(r"\$\{(?P<name>[A-Z][A-Z0-9_]*)(?P<op>:?[-?])?[^}]*\}")
@@ -117,7 +121,7 @@ TEST_ONLY_KEYS = {LIVE_URL_ENV}
 
 
 def _allowed_keys() -> set[str]:
-    return _env_vars_read_by_code() | PROVIDER_API_KEYS | set(_compose_vars()) | TEST_ONLY_KEYS
+    return _env_vars_read_by_code() | PROVIDER_API_KEYS | set(_compose_vars()) | TEST_ONLY_KEYS | SDK_VARS
 
 
 def test_env_example_documenta_a_variavel_dos_testes_live_comentada_e_sem_valor():

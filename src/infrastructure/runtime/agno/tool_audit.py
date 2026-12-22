@@ -14,6 +14,8 @@ O evento leva: ``audit="tool_call"`` (filtro), ``source`` (``http``/``mcp``), ``
 Nunca valor de argumento, header, segredo, corpo/resultado nem texto de exceção: o nome não declarado é escolhido
 pelo modelo (texto livre), por isso só a contagem; o hash dos valores ficou de fora porque valor de pouca entropia
 (CPF, CEP) sai do hash por força bruta. ``ok`` vai em ``info``; o resto, em ``warning``.
+
+A mesma chamada alimenta as métricas ``tool_calls_total`` e ``tool_call_duration_seconds``.
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ from collections.abc import Awaitable, Callable, Collection
 from typing import Any, Literal
 
 from src.domain.ports import ILogger
+from src.infrastructure.telemetry.metrics import TelemetryMetrics
 from src.infrastructure.tools.call_outcome import ToolCallOutcome
 
 AUDIT_MESSAGE = "Auditoria de tool call"
@@ -60,6 +63,8 @@ def audited_entrypoint(
         error_type: str | None = None,
         http_status: int | None = None,
     ) -> None:
+        elapsed_s = time.perf_counter() - started
+        TelemetryMetrics.record_tool_call(tool_id, source, result, elapsed_s)
         run_context, agent, team = injected
         present = sorted(name for name in kwargs if name in declared)
         log = logger.info if result == "ok" else logger.warning
@@ -70,7 +75,7 @@ def audited_entrypoint(
             reason=reason,
             error_type=error_type,
             http_status=http_status,
-            duration_ms=round((time.perf_counter() - started) * 1000, 1),
+            duration_ms=round(elapsed_s * 1000, 1),
             arguments=present,
             undeclared_arguments=len(kwargs) - len(present),
             agent_id=getattr(agent, "id", None),
